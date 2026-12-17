@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Floatlight • two-thread studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f3ec;color:#213d42;font:16px/1.45 system-ui,sans-serif;--ink:#213d42;--accent:#bb472a;--mint:#d9e7d6}
+main{max-width:1210px;padding:0 32px 18px;margin:auto}header,nav,.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{padding:18px 0 15px;border-bottom:1px solid #c3c5b8}h1,h2,p{margin:0}h1{font:700 31px Georgia,serif;letter-spacing:-1px}em{color:var(--accent)}
+.brand{display:flex;gap:10px;align-items:center}.brand span{width:29px;height:29px;transform:rotate(45deg);background:repeating-linear-gradient(90deg,#213d42 0 3px,transparent 3px 7px),repeating-linear-gradient(0deg,#d76840 0 3px,transparent 3px 7px);margin:0 4px}
+small,.eyebrow{font:700 11px/1.35 ui-monospace,monospace;text-transform:uppercase;letter-spacing:1.5px}.muted{color:#536568}
+button,select{background:transparent;font:600 14px system-ui;color:var(--ink);border:1px solid #9daaa3;border-radius:6px;cursor:pointer;padding:9px 13px;transition:background .14s}button:hover,select:hover{background:#e0e7dd}button.active,button.primary{background:var(--ink);border-color:var(--ink);color:white}button.primary:hover{background:#356066}
+button:disabled{opacity:.4;cursor:default}button,select{min-height:40px}:focus-visible{outline:3px solid #006aa8;outline-offset:3px}
+.stage{display:grid;grid-template-columns:minmax(350px,1.08fr) minmax(330px,1fr);align-items:center;gap:54px;margin:22px 0}
+.art{background:#e8e2d5;border:1px solid #d4cbb9;border-radius:10px;position:relative;padding:17px 21px 14px}
+.board{margin:12px auto 16px;display:block;width:min(100%,58vh);height:auto;box-shadow:0 7px 12px #1c303931;cursor:crosshair;touch-action:none;outline-offset:3px}
+.art .bar{font:13px ui-monospace,monospace}#pal{padding:5px 8px;min-height:33px;max-width:140px}h2{font:normal clamp(35px,4vw,58px)/1 Georgia,serif;letter-spacing:-2px;margin:12px 0}.lead{max-width:455px;color:#485956;font-size:16px;line-height:1.53}strong{font-weight:700}
+.controls{padding:20px 0 16px}.controls .bar{margin-bottom:12px}
+fieldset{border:0;padding:0;margin:0;display:flex;gap:6px;flex-wrap:wrap}legend{font-weight:600;padding:0 0 7px}
+.stats{display:grid;grid-template-columns:1fr 23px 1fr;align-items:center;border-top:1px solid #b6c2b6;border-bottom:1px solid #b6c2b6;margin:18px 0;padding:14px 0}
+.stats div+div+div{padding-left:20px}.stats strong{font:normal 40px/1 Georgia;display:block;margin:6px 0}#before{color:var(--accent)}
+label{font-size:14px;font-weight:650}#note,#cursor,.copy{font-size:14px;color:#425d60}
+.details{margin:8px 0 0;font-size:14px;color:#425d60}summary{cursor:pointer;color:var(--ink);font-weight:650}details p{margin:8px 0}
+nav{justify-content:start;gap:8px}.actions{margin:14px 0 10px}footer{padding-top:13px;border-top:1px solid #c3c5b8;font-size:13px;color:#536568}
+@media(max-width:830px){.stage{display:flex;flex-direction:column;gap:20px;align-items:stretch}main{padding:0 17px 14px}.art{padding:14px 12px}.board{max-width:420px}h2{margin-top:8px}header small{display:none}.actions button{flex-grow:1}}
+</style></head>
+<body><main>
+<header><div class="brand"><span aria-hidden="true"></span><h1>Float<em>light</em></h1></div><small class="muted">Single swatch &nbsp;/&nbsp; hand weaving</small><nav><button id="save">Save SVG</button><button id="txt" class="primary">Get row guide ↓</button></nav></header>
+<section class="stage">
+<div class="art">
+<div class="bar"><small id="mode">01 / original</small><select id="pal" aria-label="Thread colours"><option>Indigo &amp; oat</option><option>Rust &amp; rose</option><option>Pine &amp; flax</option></select></div>
+<canvas class="board" id="board" width="900" height="900" tabindex="0" aria-label="20 by 20 thread draft. Arrow keys move through cells, space flips a thread."></canvas>
+<div class="bar"><span id="cursor" role="status">Row 01 · Column 01</span><label><input type="checkbox" checked id="marks"> Mark threads</label></div>
+</div>
+<div>
+<div class="eyebrow muted">The pocket weaving lab &nbsp; / &nbsp; 20 × 20</div>
+<h2>Keep the motif.<br><em>Catch the snags.</em></h2>
+<p class="lead">A long run of unbound thread can catch on a ring. Sketch a motif and see which crossings could hold it together.</p>
+<div class="controls">
+<div class="bar"><label for="preset">Start from</label><select id="preset"><option>Star</option><option>Braid</option><option>Hills</option><option>Plain</option></select>
+<label for="limit">Max float</label><select id="limit"><option>3</option><option selected>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></div>
+<div class="stats" aria-live="polite"><div><small>Overlong runs</small><strong id="before">0</strong><span class="copy" id="base"></span></div><div>→</div><div><small>After repair</small><strong id="after">0</strong><span class="copy" id="diff"></span></div></div>
+<nav><button id="original" class="active" aria-pressed="true">My draft</button><button id="preview" aria-pressed="false">Repair preview</button><button id="undo">Undo</button></nav>
+<nav class="actions"><button id="apply" class="primary">Use these changes</button><button id="reset">Reset</button></nav>
+<p id="note" aria-live="polite"></p>
+</div>
+<details class="details"><summary>How do I weave this?</summary><p>Work from the top down. A dark vertical stitch lifts the warp (1); a pale horizontal stitch lifts the weft (0). Use a pickup stick or needle to follow the exported row guide. This is not a two-shaft treadling chart.</p><p>A float spans consecutive equal states along either axis, on either face. We test all four cases. Check the yarn and tension physically. This scan excludes edges that touch if you repeat the design.</p></details>
+</div>
+</section>
+<footer>Click or drag to draw. Keyboard: focus the cloth, use arrows, then Space. &nbsp;•&nbsp; No uploads. Save the visible draft before leaving. &nbsp;•&nbsp; Repairs are suggestions, not a minimum-change guarantee.</footer>
+</main>
+<script src="thread.js"></script>
+<script>
+const el=id=>document.getElementById(id),bd=el('board'),ctx=bd.getContext('2d'),N=20,Q=45;
+let a=glyph('Star'),b,old=[],mode=false,tests=[],pen=null,cy=0,cx=0;
+const palettes=[['#183750','#f3ddb1','#112536'],['#89301f','#f9cec4','#511822'],['#144e47','#e7daa6','#14362b']];
+const pick=()=>mode?b:a;
+function count(){return a.flat().filter((v,i)=>v!==b[Math.floor(i/N)][i%N]).length}
+function refresh(){
+ const k=+el('limit').value;tests=lines(a,k);b=repair(a,k);
+ el('before').textContent=tests.length;el('after').textContent=lines(b,k).length;
+ el('base').textContent='Limit: '+k+' threads';el('diff').textContent=count()+' of 400 flips';
+ el('apply').disabled=!count();el('undo').disabled=!old.length;
+ el('note').textContent=mode?'Rings mark proposed changes. Both exports now use this preview.':tests.length?'Coral strokes mark long floats on either face. Click Repair preview to inspect a fix.':'All rows and columns pass. No changes needed.';
+ el('mode').textContent=mode?'02 / preview':'01 / original';
+ for(const id of ['original','preview']){
+  const on=(id==='preview')===mode;el(id).classList.toggle('active',on);el(id).setAttribute('aria-pressed',on);
+ }
+ draw()
+}
+function draw(){
+ let g=pick(),c=palettes[el('pal').selectedIndex];ctx.fillStyle=c[2];ctx.fillRect(0,0,900,900);
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+  let v=g[y][x];ctx.save();ctx.translate(Q*x+22.5,Q*y+22.5);if(!v)ctx.rotate(Math.PI/2);
+  ctx.fillStyle=c[v];ctx.fillRect(-22,-16,44,32);
+  ctx.fillStyle=c[1-v];ctx.fillRect(-19,-22.5,38,45);
+  for(let i=-17;i<18;i+=5){ctx.fillStyle='#ffffff29';ctx.fillRect(i,-22,2,44);ctx.fillStyle='#00000020';ctx.fillRect(i+2,-22,1,44)}
+  ctx.fillStyle='#09070528';ctx.fillRect(-19,-22,38,5);ctx.fillRect(-19,18,38,4);ctx.fillStyle='#ffffff30';ctx.fillRect(-19,-10,38,4);
+  if(mode&&b[y][x]!==a[y][x]&&el('marks').checked){ctx.beginPath();ctx.arc(0,0,13,0,2*Math.PI);ctx.lineWidth=9;ctx.strokeStyle='#ffffff';ctx.stroke();ctx.lineWidth=5;ctx.strokeStyle='#d04725';ctx.stroke()}
+  ctx.restore()
+ }
+ if(!mode&&el('marks').checked)for(const t of tests){
+  const v=(t.j+.5)*Q,r=t.u*Q+16,s=t.end*Q-16;
+  ctx.beginPath();ctx.moveTo(t.dir?v:r,t.dir?r:v);ctx.lineTo(t.dir?v:s,t.dir?s:v);ctx.lineCap='round';
+  ctx.strokeStyle='#fff9ed';ctx.lineWidth=13;ctx.stroke();ctx.strokeStyle='#db3b11';ctx.lineWidth=8;ctx.stroke()
+ }
+ if(document.activeElement===bd){ctx.strokeStyle='#171425';ctx.lineWidth=10;ctx.strokeRect(cx*Q+4,cy*Q+4,37,37);ctx.strokeStyle='#fcfe95';ctx.lineWidth=5;ctx.strokeRect(cx*Q+4,cy*Q+4,37,37)}
+ el('cursor').textContent='R'+String(cy+1).padStart(2,'0')+' / C'+String(cx+1).padStart(2,'0')+' · '+(g[cy][cx]?'warp':'weft')
+}
+function remember(){old.push([a.map(r=>r.slice()),el('preset').value]);if(old.length>50)old.shift()}
+function fresh(v){remember();a=glyph(v);el('preset').value=v;mode=false;refresh()}
+el('preset').onchange=()=>{const v=el('preset').value;el('preset').value=last;fresh(v);last=v};let last='Star';
+el('reset').onclick=()=>fresh(last);el('apply').onclick=()=>{remember();a=b;mode=false;refresh()};
+el('undo').onclick=()=>{if(old.length){[a,last]=old.pop();el('preset').value=last;mode=false;refresh()}};
+el('limit').onchange=refresh;el('marks').onchange=el('pal').onchange=draw;
+el('preview').onclick=()=>{mode=true;refresh()};el('original').onclick=()=>{mode=false;refresh()};
+function point(e){const r=bd.getBoundingClientRect(),cap=(z)=>Math.max(0,Math.min(N-1,Math.floor(z*N)));cx=cap((e.clientX-r.x)/r.width);cy=cap((e.clientY-r.y)/r.height)}
+bd.onpointerdown=e=>{if(!e.isPrimary)return;bd.focus();point(e);if(mode){draw();return}bd.setPointerCapture(e.pointerId);remember();pen=1-a[cy][cx];a[cy][cx]=pen;refresh()};
+bd.onpointermove=e=>{if(!e.isPrimary||pen===null)return;point(e);if(a[cy][cx]!==pen){a[cy][cx]=pen;refresh()}};
+bd.onpointerup=bd.onlostpointercapture=bd.onpointercancel=()=>pen=null;bd.onblur=bd.onfocus=draw;
+bd.onkeydown=e=>{if(e.code==='Space'&&!mode){remember();a[cy][cx]^=1;refresh()}
+ else if(e.key==='ArrowLeft')cx=Math.max(0,cx-1);else if(e.key==='ArrowRight')cx=Math.min(19,cx+1);else if(e.key==='ArrowUp')cy=Math.max(0,cy-1);else if(e.key==='ArrowDown')cy=Math.min(19,cy+1);else return;e.preventDefault();draw()};
+function dl(str,type,ext){
+ const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([str],{type}));link.download='Floatlight-'+(mode?'preview':'draft')+'.'+ext;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),10000)
+}
+el('txt').onclick=()=>dl(['FLOATLIGHT • 20 x 20 • '+(mode?'preview':'draft'),'1 = warp up; 0 = weft up. Read rows top down, columns left to right.','Max float '+el('limit').value+' | Long runs: '+lines(pick(),+el('limit').value).length,'Single swatch, not repeat-checked. Test a physical sample first.','',...pick().map((r,y)=>String(y+1).padStart(2,'0')+'   '+r.join('').match(/.{5}/g).join(' '))].join('\n'),'text/plain','txt');
+el('save').onclick=()=>{const c=palettes[el('pal').selectedIndex];let s='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600"><title>Floatlight 20 by 20</title><rect width="600" height="600" fill="'+c[2]+'"/>';pick().forEach((r,y)=>r.forEach((v,x)=>s+='<rect x="'+(30*x+1+v*2)+'" y="'+(30*y+3-v*2)+'" width="'+(28-4*v)+'" height="'+(24+4*v)+'" rx="2" fill="'+c[1-v]+'"/>'));dl(s+'</svg>','image/svg+xml','svg')};
+refresh()
+</script>
+</body></html>

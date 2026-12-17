@@ -1,0 +1,9 @@
+PASS 228 seeded and preset drafts; two malformed inputs rejected; exact boundary/axis tests passed.
+Star / 4: 8 runs before; 0 after; 16 cells changed.
+PASS Chromium: repair preview, apply, undo, palette, stricter threshold, keyboard edits, row guide & SVG downloads, mobile width, pointer input and reset.
+[STREAM]
+codec_name=h264
+width=1360
+height=900
+duration=60.000000
+[/STREAM]
